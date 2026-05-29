@@ -3,629 +3,259 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Contract Slippage Query — 4 Problems Explained</title>
+<title>Production Query — 4 Problems Highlighted</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@400;600;700&display=swap');
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  :root {
-    --bg: #0d0f14;
-    --surface: #161921;
-    --surface2: #1e2330;
-    --border: #2a3040;
-    --text: #e8eaf0;
-    --muted: #7a8299;
-    --coral: #e8593c;
-    --coral-soft: #3d1f18;
-    --teal: #1d9e75;
-    --teal-soft: #0d2e22;
-    --amber: #ba7517;
-    --amber-soft: #2e1f06;
-    --red: #e24b4a;
-    --font-head: 'Sora', sans-serif;
-    --font-mono: 'DM Mono', monospace;
-  }
-
   body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font-head);
+    background: #0d0f14;
+    color: #e8eaf0;
+    font-family: 'Sora', sans-serif;
+    padding: 40px;
     min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* ── top bar ── */
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 18px 40px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-    position: sticky;
-    top: 0;
-    z-index: 100;
-  }
-  .logo {
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: .08em;
-    color: var(--muted);
-    text-transform: uppercase;
-  }
-  .logo span { color: var(--coral); }
-
-  /* ── progress pills ── */
-  .progress {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .pill {
-    height: 6px;
-    width: 32px;
-    border-radius: 3px;
-    background: var(--border);
-    transition: background .3s, width .3s;
-    cursor: pointer;
-  }
-  .pill.active { background: var(--coral); width: 52px; }
-  .pill.done   { background: var(--teal); }
-
-  /* ── slide counter ── */
-  .counter {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .counter span { color: var(--text); font-weight: 500; }
-
-  /* ── main area ── */
-  main {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 48px 40px 32px;
-    max-width: 1100px;
-    width: 100%;
-    margin: 0 auto;
-  }
-
-  /* ── problem badge ── */
-  .problem-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 20px;
-    opacity: 0;
-    transform: translateY(8px);
-    animation: fadeUp .4s ease forwards;
-  }
-  .badge-num {
-    background: var(--coral);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    padding: 4px 10px;
-    border-radius: 4px;
-  }
-  .badge-label {
-    font-size: 12px;
-    color: var(--muted);
-    letter-spacing: .06em;
-    text-transform: uppercase;
   }
 
   h1 {
-    font-size: 28px;
+    font-size: 20px;
     font-weight: 700;
-    line-height: 1.3;
-    margin-bottom: 10px;
-    opacity: 0;
-    transform: translateY(8px);
-    animation: fadeUp .4s .08s ease forwards;
+    margin-bottom: 6px;
+    color: #e8eaf0;
   }
-  h1 code {
-    font-family: var(--font-mono);
-    font-size: 24px;
-    color: var(--coral);
-    background: var(--coral-soft);
-    padding: 2px 8px;
-    border-radius: 4px;
+  .sub {
+    font-size: 13px;
+    color: #7a8299;
+    margin-bottom: 32px;
   }
 
-  .subtitle {
-    font-size: 15px;
-    color: var(--muted);
-    margin-bottom: 40px;
-    line-height: 1.6;
-    opacity: 0;
-    animation: fadeUp .4s .14s ease forwards;
-  }
-
-  /* ── comparison grid ── */
-  .comparison {
+  .layout {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-    opacity: 0;
-    animation: fadeUp .5s .2s ease forwards;
+    grid-template-columns: 1fr 320px;
+    gap: 32px;
+    align-items: start;
   }
 
-  .col-head {
-    padding: 10px 16px;
-    border-radius: 8px 8px 0 0;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-  }
-  .col-head.prod { background: var(--coral); color: #fff; }
-  .col-head.prop { background: var(--teal);  color: #fff; }
-
-  .col-body {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-top: none;
-    border-radius: 0 0 10px 10px;
+  /* ── code block ── */
+  .code-wrap {
+    background: #161921;
+    border: 1px solid #2a3040;
+    border-radius: 12px;
     overflow: hidden;
   }
-
-  .step {
-    display: flex;
-    gap: 14px;
-    padding: 16px 18px;
-    border-bottom: 1px solid var(--border);
-    align-items: flex-start;
-    transition: background .2s;
-  }
-  .step:last-child { border-bottom: none; }
-  .step:hover { background: var(--surface2); }
-
-  .step-num {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--muted);
-    min-width: 22px;
-    padding-top: 2px;
-  }
-
-  .step-content { flex: 1; }
-  .step-title {
-    font-size: 13px;
-    font-weight: 600;
-    margin-bottom: 4px;
-    color: var(--text);
-  }
-  .step-desc {
+  .code-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid #2a3040;
     font-size: 12px;
-    color: var(--muted);
-    line-height: 1.6;
-  }
-
-  .tag {
-    display: inline-block;
-    font-size: 10px;
-    font-family: var(--font-mono);
-    padding: 2px 7px;
-    border-radius: 3px;
-    margin-top: 6px;
-    font-weight: 500;
-  }
-  .tag.bad  { background: #3d1010; color: var(--red); }
-  .tag.good { background: var(--teal-soft); color: var(--teal); }
-  .tag.warn { background: var(--amber-soft); color: var(--amber); }
-
-  /* ── key insight box ── */
-  .insight {
-    margin-top: 24px;
-    padding: 18px 22px;
-    border-radius: 10px;
-    border-left: 3px solid var(--coral);
-    background: var(--surface);
-    font-size: 14px;
-    line-height: 1.7;
-    color: var(--muted);
-    opacity: 0;
-    animation: fadeUp .5s .32s ease forwards;
-  }
-  .insight strong { color: var(--text); font-weight: 600; }
-  .insight code {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    background: var(--surface2);
-    padding: 1px 5px;
-    border-radius: 3px;
-    color: var(--coral);
-  }
-
-  /* ── nav buttons ── */
-  .nav {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 36px;
-    opacity: 0;
-    animation: fadeUp .4s .36s ease forwards;
-  }
-  .btn {
+    color: #7a8299;
+    font-family: 'DM Mono', monospace;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 12px 24px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-    font-family: var(--font-head);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background .2s, border-color .2s, transform .15s;
-    text-decoration: none;
   }
-  .btn:hover { background: var(--surface2); border-color: var(--coral); transform: translateY(-1px); }
-  .btn.primary { background: var(--coral); border-color: var(--coral); color: #fff; }
-  .btn.primary:hover { background: #d44a30; }
-  .btn:disabled { opacity: .3; cursor: not-allowed; transform: none; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.r { background: #e24b4a; }
+  .dot.y { background: #ba7517; }
+  .dot.g { background: #1d9e75; }
 
-  .slide { display: none; }
-  .slide.active { display: block; }
-
-  @keyframes fadeUp {
-    to { opacity: 1; transform: translateY(0); }
+  pre {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    padding: 24px 24px;
+    overflow-x: auto;
+    color: #c8ccd8;
   }
+
+  /* highlight classes */
+  .h1 { background: #3d3200; color: #ffd84d; border-radius: 3px; padding: 1px 3px; }
+  .h2 { background: #3d1010; color: #ff8080; border-radius: 3px; padding: 1px 3px; }
+  .h3 { background: #0d2e22; color: #4ecca3; border-radius: 3px; padding: 1px 3px; }
+  .h4 { background: #2e1a00; color: #ffaa44; border-radius: 3px; padding: 1px 3px; }
+
+  /* line-level highlight */
+  .line-h1 { background: rgba(255, 216, 77, 0.08); display: block; margin: 0 -24px; padding: 0 24px; }
+  .line-h2 { background: rgba(255, 80, 80, 0.08);  display: block; margin: 0 -24px; padding: 0 24px; }
+  .line-h3 { background: rgba(78, 204, 163, 0.08); display: block; margin: 0 -24px; padding: 0 24px; }
+  .line-h4 { background: rgba(255, 170, 68, 0.08); display: block; margin: 0 -24px; padding: 0 24px; }
+
+  /* ── legend sidebar ── */
+  .legend { display: flex; flex-direction: column; gap: 16px; }
+
+  .legend-card {
+    border-radius: 10px;
+    border: 1px solid #2a3040;
+    background: #161921;
+    overflow: hidden;
+  }
+  .legend-head {
+    padding: 10px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .legend-body {
+    padding: 12px 16px;
+    font-size: 12px;
+    color: #7a8299;
+    line-height: 1.7;
+    border-top: 1px solid #2a3040;
+  }
+  .legend-body strong { color: #e8eaf0; font-weight: 600; }
+  .badge {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .b1 { background: #ffd84d; color: #1a1000; }
+  .b2 { background: #ff5050; color: #1a0000; }
+  .b3 { background: #4ecca3; color: #001a12; }
+  .b4 { background: #ffaa44; color: #1a0800; }
+
+  .kw  { color: #7b9cff; }
+  .fn  { color: #c792ea; }
+  .str { color: #c3e88d; }
+  .cmt { color: #4a5570; font-style: italic; }
+  .tbl { color: #82aaff; }
+  .col { color: #e8eaf0; }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="logo">Contract Slippage <span>·</span> Query Analysis</div>
-  <div class="progress" id="progress"></div>
-  <div class="counter">Problem <span id="cur">1</span> of <span>4</span></div>
-</header>
+<h1>Production Query — 4 Problems Highlighted</h1>
+<p class="sub">Each colour marks one problem. Hover over the legend cards to understand each issue.</p>
 
-<main>
+<div class="layout">
 
-<!-- ══════════════ SLIDE 1 ══════════════ -->
-<div class="slide active" id="slide-1">
-  <div class="problem-badge">
-    <span class="badge-num">Problem 1</span>
-    <span class="badge-label">Unnecessary row expansion</span>
+  <!-- ── CODE ── -->
+  <div class="code-wrap">
+    <div class="code-header">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      production_query.sql
+    </div>
+    <pre><span class="kw">WITH</span> table_1 <span class="kw">AS</span> (
+    <span class="kw">SELECT</span> x.pcts_prop_code,
+           x.pcts_inv_date,
+           <span class="fn">sum</span>(x.pcts_marsha_rms) <span class="kw">AS</span> ctrct_commited
+    <span class="kw">FROM</span> (
+        <span class="kw">SELECT</span> pmd_prop_code <span class="kw">AS</span> pcts_prop_code
+              ,pmd_hotel_code
+              ,pmd_seq_num
+              ,pmd_stay_date <span class="kw">AS</span> pcts_inv_date
+              ,<span class="fn">COALESCE</span>(room_pool.rmp_room_category, <span class="str">'1'</span>::character varying) <span class="kw">AS</span> pcts_rmc
+              ,<span class="kw">CASE WHEN</span> (<span class="fn">sum</span>(pj_mh_dtl.pmd_blk_rms) &gt; <span class="fn">sum</span>(pj_mh_dtl.pmd_bkd_rms))
+                    <span class="kw">THEN</span> <span class="fn">sum</span>(pj_mh_dtl.pmd_blk_rms)
+                    <span class="kw">ELSE</span> <span class="fn">sum</span>(pj_mh_dtl.pmd_bkd_rms)
+               <span class="kw">END AS</span> pcts_marsha_rms
+<span class="line-h2">        <span class="kw">FROM</span> <span class="tbl">ymprod.pj_mh_dtl</span>  <span class="cmt">-- <span class="h2">P2: Scan 1 of pj_mh_dtl (57GB)</span></span></span>
+        <span class="kw">JOIN</span> <span class="tbl">ymprod.pj_mh</span>
+          <span class="kw">ON</span> pmd_prop_code  = pmh_prop_code
+         <span class="kw">AND</span> pmd_hotel_code = pmh_hotel_code
+         <span class="kw">AND</span> pmd_seq_num    = pmh_seq_num
+        <span class="kw">JOIN</span> <span class="tbl">ymprod.room_pool</span>
+          <span class="kw">ON</span> pmd_prop_code = rmp_prop_code
+         <span class="kw">AND</span> pmd_room_pool = rmp_room_pool
+        <span class="kw">WHERE</span> pmd_prop_code = <span class="str">'MCOSI'</span>
+          <span class="kw">AND</span> pmd_stay_date <span class="kw">BETWEEN</span> <span class="str">'2026-05-14'</span> <span class="kw">AND</span> <span class="str">'2028-07-09'</span>
+          <span class="kw">AND</span> pmh_grp_ctrct_ind = <span class="str">'C'</span>
+          <span class="kw">AND</span> rmp_eff_end_ts <span class="kw">IS NULL</span>
+          <span class="kw">AND</span> (pmd_blk_rms &gt; 0 <span class="kw">OR</span> pmd_bkd_rms &gt; 0)
+          <span class="kw">AND NOT</span> (<span class="kw">EXISTS</span> (
+              <span class="kw">SELECT</span> 1 <span class="kw">FROM</span> <span class="tbl">ymprod.pj_mh_include</span> pmi
+              <span class="kw">WHERE</span> pmh_prop_code  = pmi.pmi_prop_code
+                <span class="kw">AND</span> pmh_hotel_code = pmi.pmi_hotel_code
+                <span class="kw">AND</span> pmh_seq_num    = pmi.pmi_seq_num
+          ))
+        <span class="kw">GROUP BY</span> 1,2,3,4,5
+    ) x
+    <span class="kw">GROUP BY</span> x.pcts_prop_code, x.pcts_inv_date
+),
+table_2 <span class="kw">AS</span> (
+    <span class="kw">SELECT</span> pcts_prop_code,
+           pcts_inv_date,
+           <span class="fn">SUM</span>(<span class="fn">COALESCE</span>(pcts_tot_rms, 0)) <span class="kw">AS</span> contract_proj
+<span class="line-h1">    <span class="kw">FROM</span> <span class="tbl">ymprod.vw_pj_ctrct_smry</span>  <span class="cmt">-- <span class="h1">P1+P2+P3+P4: view hides all 4 problems</span></span></span>
+<span class="line-h1">    <span class="cmt">-- <span class="h1">P1: cross joins rms_db2_dates ON 1=1 — expands all dates before filtering</span></span></span>
+<span class="line-h2">    <span class="cmt">-- <span class="h2">P2: internally scans pj_mh_dtl again (57GB) — hidden duplicate scan</span></span></span>
+<span class="line-h3">    <span class="cmt">-- <span class="h3">P3: reads pj_ctrct_smry_ui without date filter — 1918 rows vs 597 needed</span></span></span>
+<span class="line-h4">    <span class="cmt">-- <span class="h4">P4: COALESCE(pctsu_def_rms, z.pcts_marsha_rms) — NULL fallback triggers rescan</span></span></span>
+    <span class="kw">WHERE</span> pcts_prop_code = <span class="str">'MCOSI'</span>
+      <span class="kw">AND</span> pcts_inv_date <span class="kw">BETWEEN</span> <span class="str">'2026-05-14'</span> <span class="kw">AND</span> <span class="str">'2028-07-09'</span>
+    <span class="kw">GROUP BY</span> pcts_prop_code, pcts_inv_date
+)
+<span class="kw">SELECT</span> table_1.pcts_prop_code <span class="kw">AS</span> prop_code,
+       table_1.pcts_inv_date  <span class="kw">AS</span> inv_date,
+       <span class="kw">CASE</span>
+           <span class="kw">WHEN</span> contract_proj &lt; ctrct_commited
+               <span class="kw">THEN</span> (ctrct_commited - contract_proj)
+           <span class="kw">ELSE</span> 0
+       <span class="kw">END AS</span> ctrct_slippage
+<span class="kw">FROM</span> table_1
+<span class="line-h2"><span class="kw">INNER JOIN</span> table_2  <span class="cmt">-- <span class="h2">P2 effect: INNER JOIN drops dates where view found no data</span></span></span>
+        <span class="kw">ON</span> table_1.pcts_prop_code = table_2.pcts_prop_code
+       <span class="kw">AND</span> table_1.pcts_inv_date  = table_2.pcts_inv_date;</pre>
   </div>
-  <h1><code>rms_db2_dates</code> Cross Join</h1>
-  <p class="subtitle">The view joins every property with every date in the calendar table upfront — before any filtering happens — creating a massive intermediate result for no reason.</p>
-  <div class="comparison">
-    <div>
-      <div class="col-head prod">Production view</div>
-      <div class="col-body">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">Source dates from rms_db2_dates</div>
-            <div class="step-desc">The view uses <code>JOIN rms_db2_dates ON 1=1</code> — a cross join that pairs every property with every date row in the table.</div>
-            <span class="tag bad">JOIN ON 1=1 — cross join</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">All dates expanded before filtering</div>
-            <div class="step-desc">1 property × 788 dates = 788 rows created upfront. Then joined with other tables, then filtered late.</div>
-            <span class="tag bad">788 rows before any filter</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">Filter applied after expansion</div>
-            <div class="step-desc">Date range filter is applied late — after the cross join has already created and processed all combinations.</div>
-            <span class="tag bad">wasted computation</span>
-          </div>
-        </div>
+
+  <!-- ── LEGEND ── -->
+  <div class="legend">
+
+    <div class="legend-card">
+      <div class="legend-head" style="background:#3d3200">
+        <span class="badge b1">1</span>
+        <span style="color:#ffd84d">rms_db2_dates Cross Join</span>
+      </div>
+      <div class="legend-body">
+        <strong>Where:</strong> Inside vw_pj_ctrct_smry<br><br>
+        The view joins every property with every date in rms_db2_dates using <strong>ON 1=1</strong> — a cross join that expands all date combinations before any filter is applied. Completely unnecessary since the date range is already known.
       </div>
     </div>
-    <div>
-      <div class="col-head prop">Proposed solution</div>
-      <div class="col-body">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">rms_db2_dates eliminated entirely</div>
-            <div class="step-desc">The new query does not use rms_db2_dates at all. The date range is applied directly as a WHERE filter on the source table.</div>
-            <span class="tag good">table eliminated</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">Date filter pushed to source</div>
-            <div class="step-desc"><code>WHERE ui.pctsu_inv_date BETWEEN ? AND ?</code> — PostgreSQL uses the index on (prop_code, inv_date) and returns only needed rows instantly.</div>
-            <span class="tag good">index scan — milliseconds</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">Same 788 rows — zero expansion</div>
-            <div class="step-desc">The same date range result is produced but arrived at directly. No intermediate row explosion, no late filtering.</div>
-            <span class="tag good">zero wasted rows</span>
-          </div>
-        </div>
+
+    <div class="legend-card">
+      <div class="legend-head" style="background:#3d1010">
+        <span class="badge b2">2</span>
+        <span style="color:#ff8080">Duplicate pj_mh_dtl Scan</span>
+      </div>
+      <div class="legend-body">
+        <strong>Where:</strong> table_1 (visible) + inside view (hidden)<br><br>
+        pj_mh_dtl is a <strong>57GB table with 277M rows</strong>. It is scanned in table_1 and then scanned again hidden inside the view. For MCOSI — 112 contracts × 2 scans = the biggest cost. Caused 73 second execution time.
       </div>
     </div>
-  </div>
-  <div class="insight">
-    <strong>Key insight:</strong> The cross join <code>JOIN rms_db2_dates ON 1=1</code> was the view's way of generating one row per date per property. In the new query this is unnecessary because we filter by prop_code and date range directly — PostgreSQL does this in microseconds using an existing index.
+
+    <div class="legend-card">
+      <div class="legend-head" style="background:#0d2e22">
+        <span class="badge b3">3</span>
+        <span style="color:#4ecca3">pj_ctrct_smry_ui No Date Filter</span>
+      </div>
+      <div class="legend-body">
+        <strong>Where:</strong> Inside vw_pj_ctrct_smry<br><br>
+        The view reads pj_ctrct_smry_ui filtered only by prop_code — no date filter at this stage. <strong>1918 rows</strong> are fetched for MCOSI when only <strong>597 rows</strong> were needed. 1130 rows read and thrown away after the FULL JOIN.
+      </div>
+    </div>
+
+    <div class="legend-card">
+      <div class="legend-head" style="background:#2e1a00">
+        <span class="badge b4">4</span>
+        <span style="color:#ffaa44">NULL pctsu_def_rms Fallback</span>
+      </div>
+      <div class="legend-body">
+        <strong>Where:</strong> Inside vw_pj_ctrct_smry COALESCE logic<br><br>
+        When pctsu_def_rms is NULL (as in HNLKS), the view falls back to <strong>z.pcts_marsha_rms</strong> — which requires yet another scan of pj_mh_dtl internally. Our fix reuses the already-computed table_1 result instead — zero extra cost.
+      </div>
+    </div>
+
   </div>
 </div>
 
-<!-- ══════════════ SLIDE 2 ══════════════ -->
-<div class="slide" id="slide-2">
-  <div class="problem-badge">
-    <span class="badge-num">Problem 2</span>
-    <span class="badge-label">The biggest performance killer</span>
-  </div>
-  <h1>Duplicate <code>pj_mh_dtl</code> Scan</h1>
-  <p class="subtitle">The same 57GB table with 277 million rows is scanned twice per property execution. The first scan is visible in table_1. The second scan is hidden inside the view — invisible to the developer.</p>
-  <div class="comparison">
-    <div>
-      <div class="col-head prod">Production view</div>
-      <div class="col-body">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">table_1 scans pj_mh_dtl — Scan 1</div>
-            <div class="step-desc">Expected scan. Computes ctrct_commited — MAX(blk_rms, bkd_rms) per date from actual booking data.</div>
-            <span class="tag warn">57GB · expected</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">view internally scans pj_mh_dtl — Scan 2</div>
-            <div class="step-desc">The view's z subquery re-runs the same scan. For MCOSI — 112 contracts × loop into 57GB = 112 individual random disk reads. Hidden from the developer.</div>
-            <span class="tag bad">57GB · hidden duplicate</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">Total cost doubles for large properties</div>
-            <div class="step-desc">MCOSI: 73 seconds. The more contracts a property has, the worse the duplication gets.</div>
-            <span class="tag bad">73 seconds for MCOSI</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="col-head prop">Proposed solution</div>
-      <div class="col-body">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">table_1 scans pj_mh_dtl — Scan 1 only</div>
-            <div class="step-desc">Same expected scan as before. Computes ctrct_commited. This is the only scan of pj_mh_dtl in the entire query.</div>
-            <span class="tag warn">57GB · expected · only scan</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">table_2 reuses table_1 result</div>
-            <div class="step-desc">Instead of calling the view — which triggered the hidden scan — table_2 reads pj_ctrct_smry_ui directly and joins back to table_1 for fallback values.</div>
-            <span class="tag good">no second scan</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">Single scan — result shared</div>
-            <div class="step-desc">pj_mh_dtl is read once. The computed result flows into both table_1 output and table_2 fallback — zero duplicate IO.</div>
-            <span class="tag good">10 seconds for MCOSI — 6.7x faster</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="insight">
-    <strong>Key insight:</strong> The view <code>vw_pj_ctrct_smry</code> looks like a simple table reference from outside — but internally it re-runs the entire <code>pj_mh_dtl</code> scan. The developer had no visibility into this. Replacing the view with a direct table query eliminated the hidden scan completely.
-  </div>
-</div>
-
-<!-- ══════════════ SLIDE 3 ══════════════ -->
-<div class="slide" id="slide-3">
-  <div class="problem-badge">
-    <span class="badge-num">Problem 3</span>
-    <span class="badge-label">Late filtering wastes reads</span>
-  </div>
-  <h1><code>pj_ctrct_smry_ui</code> — No Date Filter</h1>
-  <p class="subtitle">The view reads all rows for a property from pj_ctrct_smry_ui and only applies the date filter afterwards — meaning rows outside the needed date range are fetched and immediately thrown away.</p>
-  <div class="comparison">
-    <div>
-      <div class="col-head prod">Production view</div>
-      <div class="col-body">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">Filter by prop_code only</div>
-            <div class="step-desc">Inside the view, pj_ctrct_smry_ui is queried with only <code>WHERE pctsu_prop_code = ?</code> — no date filter at this stage.</div>
-            <span class="tag bad">no date filter at source</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">1918 rows fetched for MCOSI</div>
-            <div class="step-desc">All dates ever stored for the property — including past dates well outside the query range — are read from disk.</div>
-            <span class="tag bad">1918 rows fetched</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">Date filter applied after FULL JOIN</div>
-            <div class="step-desc">1130 rows read and immediately discarded after the expensive FULL JOIN. 59% of the data fetched was unnecessary.</div>
-            <span class="tag bad">1130 rows wasted — 59%</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="col-head prop">Proposed solution</div>
-      <div class="col-body">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">Filter by prop_code AND date range</div>
-            <div class="step-desc"><code>WHERE ui.pctsu_prop_code = ? AND ui.pctsu_inv_date BETWEEN ? AND ?</code> — both filters applied directly at the index level.</div>
-            <span class="tag good">both filters at source</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">597 rows fetched — only what is needed</div>
-            <div class="step-desc">PostgreSQL uses the composite index on (pctsu_prop_code, pctsu_inv_date) and returns exactly the rows in scope — nothing more.</div>
-            <span class="tag good">597 rows — all used</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">Zero rows wasted</div>
-            <div class="step-desc">Every row read is used in the final result. No post-join filtering needed. Index scan completes in milliseconds.</div>
-            <span class="tag good">0 rows wasted — 100% efficient</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="insight">
-    <strong>Key insight:</strong> The composite index on <code>(pctsu_prop_code, pctsu_inv_date)</code> already exists on <code>pj_ctrct_smry_ui</code>. By pushing both filters directly into the query, PostgreSQL uses this index and returns only the 597 rows needed — compared to 1918 rows when only the prop_code filter was applied inside the view.
-  </div>
-</div>
-
-<!-- ══════════════ SLIDE 4 ══════════════ -->
-<div class="slide" id="slide-4">
-  <div class="problem-badge">
-    <span class="badge-num">Problem 4</span>
-    <span class="badge-label">Silent data correctness risk</span>
-  </div>
-  <h1>NULL <code>pctsu_def_rms</code> Fallback</h1>
-  <p class="subtitle">For some properties like HNLKS, the confirmed rooms column is NULL in pj_ctrct_smry_ui. The view silently falls back to pj_mh_dtl — triggering yet another scan. Our solution reuses the already-computed table_1 result instead.</p>
-  <div class="comparison">
-    <div>
-      <div class="col-head prod">Production view</div>
-      <div class="col-body">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">pctsu_def_rms found to be NULL</div>
-            <div class="step-desc">For HNLKS, no confirmed projection has been entered by the revenue manager. Column is NULL in pj_ctrct_smry_ui.</div>
-            <span class="tag warn">pctsu_def_rms = NULL</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">View falls back to pj_mh_dtl scan</div>
-            <div class="step-desc"><code>COALESCE(pctsu_def_rms, z.pcts_marsha_rms, 0)</code> — when NULL, uses z.pcts_marsha_rms which comes from the hidden pj_mh_dtl scan inside the view.</div>
-            <span class="tag bad">triggers another pj_mh_dtl read</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">Correct value produced — but at cost</div>
-            <div class="step-desc">Values like 22, 10, 9 returned correctly for HNLKS dates. But this required scanning pj_mh_dtl again internally.</div>
-            <span class="tag warn">correct but expensive</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="col-head prop">Proposed solution</div>
-      <div class="col-body">
-        <div class="step">
-          <div class="step-num">01</div>
-          <div class="step-content">
-            <div class="step-title">pctsu_def_rms found to be NULL</div>
-            <div class="step-desc">Same situation — HNLKS has NULL in pctsu_def_rms. The COALESCE needs a fallback value.</div>
-            <span class="tag warn">pctsu_def_rms = NULL</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <div class="step-content">
-            <div class="step-title">Fallback uses table_1 result</div>
-            <div class="step-desc"><code>COALESCE(ui.pctsu_def_rms, t1.ctrct_commited, 0)</code> — when NULL, uses ctrct_commited from table_1 which was already computed from pj_mh_dtl.</div>
-            <span class="tag good">reuses existing result — no rescan</span>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <div class="step-content">
-            <div class="step-title">Identical values — zero extra cost</div>
-            <div class="step-desc">Both use MAX(blk_rms, bkd_rms) from the same pj_mh_dtl data. Values 22, 10, 9 matched exactly. Validated across all 270 HNLKS dates — zero mismatches.</div>
-            <span class="tag good">identical · zero mismatches · free</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="insight">
-    <strong>Key insight:</strong> Both the view's fallback <code>z.pcts_marsha_rms</code> and <code>t1.ctrct_commited</code> compute <code>MAX(pmd_blk_rms, pmd_bkd_rms)</code> from <code>pj_mh_dtl</code> with identical filters. They always produce the same value — so reusing table_1 is not an approximation, it is an exact match. This was validated in production for all HNLKS dates before deployment.
-  </div>
-</div>
-
-<!-- ══════════════ NAV ══════════════ -->
-<div class="nav">
-  <button class="btn" id="prevBtn" onclick="go(-1)" disabled>&#8592; Previous</button>
-  <button class="btn primary" id="nextBtn" onclick="go(1)">Next &#8594;</button>
-</div>
-
-</main>
-
-<script>
-  let cur = 1;
-  const total = 4;
-
-  function buildProgress() {
-    const p = document.getElementById('progress');
-    p.innerHTML = '';
-    for (let i = 1; i <= total; i++) {
-      const d = document.createElement('div');
-      d.className = 'pill' + (i === cur ? ' active' : i < cur ? ' done' : '');
-      d.onclick = () => goTo(i);
-      p.appendChild(d);
-    }
-  }
-
-  function goTo(n) {
-    document.getElementById('slide-' + cur).classList.remove('active');
-    cur = n;
-    document.getElementById('slide-' + cur).classList.add('active');
-    document.getElementById('cur').textContent = cur;
-    document.getElementById('prevBtn').disabled = cur === 1;
-    document.getElementById('nextBtn').disabled = cur === total;
-    document.getElementById('nextBtn').textContent = cur === total ? 'Done' : 'Next \u2192';
-    buildProgress();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function go(dir) { if (cur + dir >= 1 && cur + dir <= total) goTo(cur + dir); }
-
-  buildProgress();
-
-  document.addEventListener('keydown', e => {
-    if (e.key === 'ArrowRight') go(1);
-    if (e.key === 'ArrowLeft')  go(-1);
-  });
-</script>
 </body>
 </html>
